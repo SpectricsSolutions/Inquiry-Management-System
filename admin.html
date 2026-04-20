@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Admin — Inquiry Panel</title>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&display=swap');
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --teal:#0F6E56;--teal-dark:#085041;--teal-light:#E1F5EE;--teal-mid:#1D9E75;
+  --amber:#7A4600;--amber-bg:#FFF8ED;--amber-border:#F5C842;--amber-mid:#F59E0B;
+  --blue:#185FA5;--blue-light:#E6F1FB;
+  --green:#3B6D11;--green-light:#EAF3DE;
+  --red:#A32D2D;--red-light:#FCEBEB;
+  --gray:#5F5E5A;--gray-light:#F1EFE8;
+  --border:#E5E7EB;--bg:#F4F6F9;--white:#fff;
+  --text:#111827;--muted:#6B7280;
+  --radius:10px;--radius-lg:14px;
+}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;}
+
+/* HEADER */
+.header{background:var(--teal-dark);padding:0 24px;height:60px;display:flex;align-items:center;
+  justify-content:space-between;position:sticky;top:0;z-index:100;box-shadow:0 2px 8px rgba(0,0,0,0.2);}
+.hb{display:flex;align-items:center;gap:10px;}
+.hicon{width:36px;height:36px;background:rgba(255,255,255,0.15);border-radius:9px;display:flex;align-items:center;justify-content:center;}
+.htitle{font-size:15px;font-weight:600;color:white;}
+.hsub{font-size:11px;color:rgba(255,255,255,0.6);}
+.live-pill{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,0.12);
+  padding:5px 12px;border-radius:20px;font-size:12px;color:rgba(255,255,255,0.85);}
+.live-dot{width:7px;height:7px;border-radius:50%;background:#4ade80;animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.35}}
+
+/* MAIN */
+.main{padding:22px 24px;max-width:1280px;margin:0 auto;}
+
+/* STAT CARDS */
+.stats{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:20px;}
+.stat{background:var(--white);border:1px solid var(--border);border-radius:var(--radius-lg);
+  padding:14px 16px;box-shadow:0 1px 3px rgba(0,0,0,0.05);}
+.stat-n{font-size:28px;font-weight:600;line-height:1;margin-bottom:4px;}
+.stat-l{font-size:12px;color:var(--muted);}
+
+/* SECTION HEADERS */
+.section{margin-bottom:28px;}
+.sec-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:10px;}
+.sec-title{font-size:15px;font-weight:600;display:flex;align-items:center;gap:8px;}
+.sec-badge{font-size:11px;font-weight:500;padding:3px 9px;border-radius:20px;}
+.sec-badge-draft{background:var(--amber-bg);color:var(--amber);border:1px solid var(--amber-border);}
+.sec-badge-sub{background:var(--green-light);color:var(--green);border:1px solid #97C459;}
+.sec-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;}
+
+/* SEARCH */
+.search-inp{padding:8px 12px;border:1px solid var(--border);border-radius:var(--radius);
+  font-size:13px;font-family:'DM Sans',sans-serif;outline:none;background:var(--white);
+  width:200px;transition:border 0.15s;}
+.search-inp:focus{border-color:var(--teal-mid);}
+
+/* EXPORT BUTTONS */
+.btn-exp{padding:8px 14px;border-radius:var(--radius);font-size:13px;font-weight:500;
+  cursor:pointer;font-family:'DM Sans',sans-serif;display:flex;align-items:center;gap:6px;
+  transition:all 0.15s;border:1px solid;}
+.be-draft{background:var(--amber-bg);color:var(--amber);border-color:var(--amber-border);}
+.be-draft:hover{background:#fff0c8;}
+.be-sub{background:var(--green-light);color:var(--green);border-color:#97C459;}
+.be-sub:hover{background:#c0dd97;}
+
+/* TABLE */
+.tbl-card{background:var(--white);border:1px solid var(--border);border-radius:var(--radius-lg);
+  overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,0.05);}
+.tbl-wrap{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;}
+thead th{background:#F8FAFB;padding:10px 14px;font-size:11px;font-weight:600;
+  color:var(--muted);text-transform:uppercase;letter-spacing:0.05em;
+  border-bottom:1px solid var(--border);text-align:left;white-space:nowrap;}
+tbody td{padding:11px 14px;font-size:13px;border-bottom:1px solid rgba(0,0,0,0.05);vertical-align:middle;}
+tbody tr:last-child td{border-bottom:none;}
+tbody tr{cursor:pointer;transition:background 0.1s;}
+tbody tr:hover td{background:#FAFBFC;}
+.nc strong{font-weight:500;display:block;font-size:13px;}
+.nc span{font-size:11px;color:var(--muted);}
+.pc{display:flex;align-items:center;gap:5px;font-size:13px;white-space:nowrap;}
+.msg-cell{max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  font-size:12px;color:var(--muted);}
+
+/* BADGES */
+.badge{display:inline-flex;align-items:center;padding:3px 9px;border-radius:20px;font-size:11px;font-weight:500;}
+.b-draft{background:var(--amber-bg);color:var(--amber);}
+.b-submitted{background:var(--blue-light);color:var(--blue);}
+.b-contacted{background:var(--green-light);color:var(--green);}
+.b-closed{background:var(--gray-light);color:var(--gray);}
+
+/* ACTIONS */
+.sel{padding:5px 8px;border:1px solid var(--border);border-radius:7px;font-size:12px;
+  font-family:'DM Sans',sans-serif;outline:none;background:var(--white);cursor:pointer;color:var(--text);}
+.btn-del{padding:4px 10px;border:1px solid #F7C1C1;background:var(--red-light);color:var(--red);
+  border-radius:7px;font-size:11px;font-weight:500;cursor:pointer;font-family:'DM Sans',sans-serif;
+  margin-left:4px;transition:background 0.15s;}
+.btn-del:hover{background:#f5a5a5;}
+
+/* EMPTY */
+.empty-row td{padding:32px;text-align:center;color:var(--muted);font-size:13px;}
+
+/* NEW ROW FLASH */
+@keyframes flash{0%{background:#E1F5EE}100%{background:transparent}}
+.new-row td{animation:flash 2.5s ease-out;}
+
+/* DRAFT SECTION HEADER STYLE */
+.draft-tbl-header th{background:#FFFBF0;border-bottom-color:var(--amber-border);}
+.sub-tbl-header th{background:#F0FAF4;border-bottom-color:#9FE1CB;}
+
+/* MODAL */
+.overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:200;align-items:center;justify-content:center;}
+.overlay.open{display:flex;}
+.modal{background:var(--white);border-radius:var(--radius-lg);width:100%;max-width:500px;margin:16px;box-shadow:0 12px 40px rgba(0,0,0,0.2);}
+.mhead{background:var(--teal);padding:16px 20px;display:flex;align-items:center;justify-content:space-between;}
+.mhead h3{font-size:15px;font-weight:600;color:white;}
+.mclose{background:none;border:none;color:white;font-size:22px;cursor:pointer;line-height:1;opacity:0.8;}
+.mbody{padding:20px;}
+.dr{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);font-size:13px;}
+.dr:last-child{border-bottom:none;}
+.dl{width:110px;flex-shrink:0;color:var(--muted);font-weight:500;font-size:12px;}
+.dv{flex:1;word-break:break-word;line-height:1.6;}
+
+/* TOAST */
+.toast{position:fixed;bottom:24px;right:24px;padding:11px 18px;border-radius:var(--radius);
+  font-size:13px;font-weight:500;z-index:999;transform:translateY(50px);opacity:0;
+  transition:all 0.25s;box-shadow:0 4px 16px rgba(0,0,0,0.15);}
+.toast.show{transform:translateY(0);opacity:1;}
+.t-ok{background:var(--teal);color:white;}
+.t-err{background:var(--red);color:white;}
+
+@media(max-width:768px){.stats{grid-template-columns:repeat(3,1fr);}.main{padding:14px;}}
+@media(max-width:480px){.stats{grid-template-columns:1fr 1fr;}}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="hb">
+    <div class="hicon">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round">
+        <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/>
+        <rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>
+      </svg>
+    </div>
+    <div>
+      <div class="htitle">Admin Panel</div>
+      <div class="hsub">Inquiry Management</div>
+    </div>
+  </div>
+  <div class="live-pill">
+    <div class="live-dot" id="live-dot" style="background:#ccc"></div>
+    <span id="live-lbl">Connecting...</span>
+  </div>
+</div>
+
+<div class="main">
+
+  <!-- STATS -->
+  <div class="stats">
+    <div class="stat"><div class="stat-n" id="s-total" style="color:var(--teal)">—</div><div class="stat-l">Total</div></div>
+    <div class="stat"><div class="stat-n" id="s-draft" style="color:var(--amber-mid)">—</div><div class="stat-l">Drafts</div></div>
+    <div class="stat"><div class="stat-n" id="s-sub" style="color:var(--blue)">—</div><div class="stat-l">Submitted</div></div>
+    <div class="stat"><div class="stat-n" id="s-cont" style="color:var(--teal-mid)">—</div><div class="stat-l">Contacted</div></div>
+    <div class="stat"><div class="stat-n" id="s-close" style="color:var(--green)">—</div><div class="stat-l">Closed</div></div>
+  </div>
+
+  <!-- ── DRAFTS SECTION ── -->
+  <div class="section">
+    <div class="sec-head">
+      <div class="sec-title">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--amber)" stroke-width="2" stroke-linecap="round">
+          <path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v14a2 2 0 01-2 2z"/>
+          <polyline points="17 21 17 13 7 13 7 21"/>
+        </svg>
+        Drafts
+        <span class="sec-badge sec-badge-draft" id="draft-count-badge">0 drafts</span>
+      </div>
+      <div class="sec-actions">
+        <input type="text" class="search-inp" id="draft-search" placeholder="Search drafts..." oninput="renderDrafts()"/>
+        <button class="btn-exp be-draft" onclick="exportSection('draft')">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Export Drafts.xlsx
+        </button>
+      </div>
+    </div>
+    <div class="tbl-card">
+      <div class="tbl-wrap">
+        <table>
+          <thead class="draft-tbl-header">
+            <tr>
+              <th>#</th><th>Saved On</th><th>Name</th><th>WhatsApp</th>
+              <th>Type</th><th>City</th><th>Budget</th><th>Message</th><th>Status</th><th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="draft-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── SUBMITTED SECTION ── -->
+  <div class="section">
+    <div class="sec-head">
+      <div class="sec-title">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--green)" stroke-width="2" stroke-linecap="round">
+          <polyline points="20 6 9 17 4 12"/>
+        </svg>
+        Submitted Inquiries
+        <span class="sec-badge sec-badge-sub" id="sub-count-badge">0 submitted</span>
+      </div>
+      <div class="sec-actions">
+        <input type="text" class="search-inp" id="sub-search" placeholder="Search submitted..." oninput="renderSubmitted()"/>
+        <select id="sub-type" class="sel" style="width:160px;" onchange="renderSubmitted()">
+          <option value="">All Types</option>
+          <option>Product Inquiry</option>
+          <option>Service Request</option>
+          <option>Price Quote</option>
+          <option>Support</option>
+          <option>Partnership</option>
+          <option>Other</option>
+        </select>
+        <button class="btn-exp be-sub" onclick="exportSection('submitted')">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          Export Submitted.xlsx
+        </button>
+      </div>
+    </div>
+    <div class="tbl-card">
+      <div class="tbl-wrap">
+        <table>
+          <thead class="sub-tbl-header">
+            <tr>
+              <th>#</th><th>Submitted On</th><th>Name</th><th>WhatsApp</th>
+              <th>Type</th><th>City</th><th>Budget</th><th>Message</th><th>Status</th><th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="sub-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+</div><!-- /main -->
+
+<!-- DETAIL MODAL -->
+<div class="overlay" id="overlay" onclick="closeModal(event)">
+  <div class="modal">
+    <div class="mhead">
+      <h3 id="mname">Inquiry Detail</h3>
+      <button class="mclose" onclick="document.getElementById('overlay').classList.remove('open')">×</button>
+    </div>
+    <div class="mbody" id="mbody"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ════════════════════════════════════════════════════
+   FIREBASE CONFIG — paste same values as index.html
+   ════════════════════════════════════════════════════ */
+var FIREBASE_CONFIG = {
+    apiKey: "AIzaSyBQq3Xln6VYiymU1oXA1h1TIl-RgmRhBXk",
+    authDomain: "inquiry-management-syste-11390.firebaseapp.com",
+    projectId: "inquiry-management-syste-11390",
+    storageBucket: "inquiry-management-syste-11390.firebasestorage.app",
+    messagingSenderId: "523836987519",
+    appId: "1:523836987519:web:9ea244fcc9a53e676ec74a",
+    measurementId: "G-40ZNRRT9GY",
+  // apiKey:            "YOUR_API_KEY",
+  // authDomain:        "YOUR_PROJECT.firebaseapp.com",
+  // projectId:         "YOUR_PROJECT_ID",
+  // storageBucket:     "YOUR_PROJECT.appspot.com",
+  // messagingSenderId: "YOUR_SENDER_ID",
+  // appId:             "YOUR_APP_ID"
+};
+
+/* ════════════════════════════════════════════════════ */
+firebase.initializeApp(FIREBASE_CONFIG);
+var db = firebase.firestore();
+
+var allData   = [];   // all records from Firebase
+var knownIds  = new Set();
+
+/* ── REAL-TIME LISTENER ───────────────────────────── */
+db.collection('inquiries')
+  .orderBy('savedAt', 'desc')
+  .onSnapshot(function(snap) {
+    var newIds = [];
+    allData = [];
+    snap.forEach(function(doc) {
+      var d = Object.assign({ id: doc.id }, doc.data());
+      allData.push(d);
+      if (!knownIds.has(doc.id)) newIds.push(doc.id);
+      knownIds.add(doc.id);
+    });
+    updateStats();
+    renderDrafts(newIds);
+    renderSubmitted(newIds);
+    document.getElementById('live-dot').style.background = '#4ade80';
+    document.getElementById('live-lbl').textContent = 'Live · ' + allData.length + ' records';
+  }, function(err) {
+    document.getElementById('live-dot').style.background = '#f87171';
+    document.getElementById('live-lbl').textContent = 'Error — check Firebase config';
+    toast('Firebase error: ' + err.message, 'err');
+  });
+
+/* ── STATS ────────────────────────────────────────── */
+function updateStats() {
+  var drafts   = allData.filter(function(d){ return d.status === 'Draft'; }).length;
+  var subs     = allData.filter(function(d){ return d.status === 'Submitted'; }).length;
+  var cont     = allData.filter(function(d){ return d.status === 'Contacted'; }).length;
+  var closed   = allData.filter(function(d){ return d.status === 'Closed'; }).length;
+  document.getElementById('s-total').textContent = allData.length;
+  document.getElementById('s-draft').textContent = drafts;
+  document.getElementById('s-sub').textContent   = subs;
+  document.getElementById('s-cont').textContent  = cont;
+  document.getElementById('s-close').textContent = closed;
+  document.getElementById('draft-count-badge').textContent = drafts + ' draft' + (drafts !== 1 ? 's' : '');
+  document.getElementById('sub-count-badge').textContent   = (subs + cont + closed) + ' records';
+}
+
+/* ── FILTER HELPERS ───────────────────────────────── */
+function filterData(data, query) {
+  if (!query) return data;
+  var q = query.toLowerCase();
+  return data.filter(function(d) {
+    return [d.name, d.phone, d.email, d.city, d.type, d.message, d.source].join(' ').toLowerCase().includes(q);
+  });
+}
+
+/* ── RENDER DRAFTS ────────────────────────────────── */
+function renderDrafts(newIds) {
+  newIds = newIds || [];
+  var drafts = allData.filter(function(d){ return d.status === 'Draft'; });
+  var q = document.getElementById('draft-search').value;
+  drafts = filterData(drafts, q);
+  var tbody = document.getElementById('draft-tbody');
+  if (!drafts.length) {
+    tbody.innerHTML = '<tr class="empty-row"><td colspan="10">No drafts yet</td></tr>';
+    return;
+  }
+  tbody.innerHTML = drafts.map(function(e, i) {
+    var isNew = newIds.includes(e.id) ? ' new-row' : '';
+    return row(e, i+1, isNew);
+  }).join('');
+}
+
+/* ── RENDER SUBMITTED ─────────────────────────────── */
+function renderSubmitted(newIds) {
+  newIds = newIds || [];
+  var subs = allData.filter(function(d){ return d.status !== 'Draft'; });
+  var q  = document.getElementById('sub-search').value;
+  var ft = document.getElementById('sub-type').value;
+  subs = filterData(subs, q);
+  if (ft) subs = subs.filter(function(d){ return d.type === ft; });
+  var tbody = document.getElementById('sub-tbody');
+  if (!subs.length) {
+    tbody.innerHTML = '<tr class="empty-row"><td colspan="10">No submitted inquiries yet</td></tr>';
+    return;
+  }
+  tbody.innerHTML = subs.map(function(e, i) {
+    var isNew = newIds.includes(e.id) ? ' new-row' : '';
+    return row(e, i+1, isNew);
+  }).join('');
+}
+
+/* ── BUILD TABLE ROW ──────────────────────────────── */
+function row(e, num, newCls) {
+  var bc = e.status === 'Draft' ? 'b-draft' : e.status === 'Submitted' ? 'b-submitted' : e.status === 'Contacted' ? 'b-contacted' : 'b-closed';
+  var waIcon = '<svg width="12" height="12" viewBox="0 0 24 24" fill="#1D9E75"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347z"/><path d="M12 0C5.373 0 0 5.373 0 12c0 2.125.55 4.12 1.517 5.852L0 24l6.335-1.493A11.936 11.936 0 0012 24c6.627 0 12-5.373 12-12S18.627 0 12 0zm0 22c-1.9 0-3.68-.51-5.21-1.39l-.37-.22-3.76.986.996-3.653-.242-.376A9.938 9.938 0 012 12C2 6.477 6.477 2 12 2s10 4.477 10 10-4.477 10-10 10z"/></svg>';
+  return '<tr class="' + (newCls||'') + '" onclick="openModal(\'' + e.id + '\')">' +
+    '<td style="color:var(--muted);font-size:11px">' + num + '</td>' +
+    '<td style="font-size:12px;white-space:nowrap">' + (e.dateStr||'—') + '</td>' +
+    '<td class="nc"><strong>' + (e.name||'—') + '</strong><span>' + (e.email||'') + '</span></td>' +
+    '<td><div class="pc">' + waIcon + (e.phone||'—') + '</div></td>' +
+    '<td style="font-size:12px">' + (e.type||'—') + '</td>' +
+    '<td style="font-size:12px">' + (e.city||'—') + '</td>' +
+    '<td style="font-size:12px">' + (e.budget||'—') + '</td>' +
+    '<td><div class="msg-cell" title="' + (e.message||'').replace(/"/g,'&quot;') + '">' + (e.message||'—') + '</div></td>' +
+    '<td><span class="badge ' + bc + '">' + (e.status||'') + '</span></td>' +
+    '<td onclick="event.stopPropagation()" style="white-space:nowrap">' +
+      '<select class="sel" onchange="changeStatus(\'' + e.id + '\',this.value)">' +
+        ['Draft','Submitted','Contacted','Closed'].map(function(s){
+          return '<option' + (e.status===s?' selected':'') + '>' + s + '</option>';
+        }).join('') +
+      '</select>' +
+      '<button class="btn-del" onclick="delInq(\'' + e.id + '\')">Del</button>' +
+    '</td>' +
+  '</tr>';
+}
+
+/* ── STATUS CHANGE ────────────────────────────────── */
+async function changeStatus(id, val) {
+  try {
+    await db.collection('inquiries').doc(id).update({
+      status: val,
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    toast('Status → ' + val, 'ok');
+  } catch(e) { toast('Error: ' + e.message, 'err'); }
+}
+
+/* ── DELETE ───────────────────────────────────────── */
+async function delInq(id) {
+  if (!confirm('Delete this inquiry permanently?')) return;
+  try {
+    await db.collection('inquiries').doc(id).delete();
+    toast('Deleted', 'ok');
+  } catch(e) { toast('Error: ' + e.message, 'err'); }
+}
+
+/* ── DETAIL MODAL ─────────────────────────────────── */
+function openModal(id) {
+  var e = allData.find(function(d){ return d.id === id; });
+  if (!e) return;
+  document.getElementById('mname').textContent = e.name || 'Inquiry Detail';
+  var fields = [
+    ['Name', e.name||'—'], ['WhatsApp', e.phone||'—'], ['Email', e.email||'—'],
+    ['City', e.city||'—'], ['Type', e.type||'—'], ['Budget', e.budget||'—'],
+    ['Source', e.source||'—'], ['Status', e.status||'—'], ['Date', e.dateStr||'—'],
+    ['Message', e.message||'—']
+  ];
+  document.getElementById('mbody').innerHTML = fields.map(function(f) {
+    return '<div class="dr"><div class="dl">' + f[0] + '</div><div class="dv">' + f[1] + '</div></div>';
+  }).join('');
+  document.getElementById('overlay').classList.add('open');
+}
+function closeModal(e) {
+  if (e.target.id === 'overlay') document.getElementById('overlay').classList.remove('open');
+}
+
+/* ── EXCEL EXPORT ─────────────────────────────────── */
+function exportSection(type) {
+  var data = type === 'draft'
+    ? allData.filter(function(d){ return d.status === 'Draft'; })
+    : allData.filter(function(d){ return d.status !== 'Draft'; });
+
+  if (!data.length) { toast('No data to export', 'err'); return; }
+
+  var wb = XLSX.utils.book_new();
+  var headers = ['#','Saved On','Name','WhatsApp','Email','City','Type','Budget','Message','Source','Status'];
+  var colW = [4,18,20,16,24,12,18,18,46,14,12].map(function(w){ return {wch:w}; });
+
+  var rows = [headers].concat(data.map(function(d, i) {
+    return [i+1, d.dateStr||'', d.name||'', d.phone||'', d.email||'',
+            d.city||'', d.type||'', d.budget||'', d.message||'', d.source||'', d.status||''];
+  }));
+
+  var ws = XLSX.utils.aoa_to_sheet(rows);
+  ws['!cols'] = colW;
+
+  /* header row styling */
+  var headerColor = type === 'draft' ? 'FFF3CD' : 'D4EDDA';
+  var range = XLSX.utils.decode_range(ws['!ref']);
+  for (var C = range.s.c; C <= range.e.c; C++) {
+    var addr = XLSX.utils.encode_cell({r:0, c:C});
+    if (!ws[addr]) continue;
+    ws[addr].s = {
+      font: { bold:true, sz:11, name:'Arial' },
+      fill: { patternType:'solid', fgColor:{ rgb: headerColor } },
+      alignment: { horizontal:'center', vertical:'center', wrapText:true },
+      border: { bottom:{ style:'thin', color:{ rgb:'AAAAAA' } } }
+    };
+  }
+
+  var sheetName = type === 'draft' ? 'Drafts' : 'Submitted Inquiries';
+  var fileName  = type === 'draft' ? 'Drafts.xlsx' : 'Submitted_Inquiries.xlsx';
+  XLSX.utils.book_append_sheet(wb, ws, sheetName);
+  XLSX.writeFile(wb, fileName);
+  toast('Downloaded ' + fileName, 'ok');
+}
+
+/* ── TOAST ────────────────────────────────────────── */
+var toastT;
+function toast(msg, type) {
+  var el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast t-' + type + ' show';
+  clearTimeout(toastT);
+  toastT = setTimeout(function(){ el.classList.remove('show'); }, 3200);
+}
+</script>
+</body>
+</html>

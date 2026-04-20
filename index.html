@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Submit Inquiry</title>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,300;9..40,400;9..40,500;9..40,600&display=swap');
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --teal:#0F6E56;--teal-dark:#085041;--teal-light:#E1F5EE;--teal-mid:#1D9E75;
+  --amber:#7A4600;--amber-bg:#FFF8ED;--amber-border:#F5C842;
+  --green:#3B6D11;--green-light:#EAF3DE;
+  --red:#A32D2D;--red-light:#FCEBEB;--red-border:#F09595;
+  --border:#E5E7EB;--bg:#F4F6F9;--white:#fff;
+  --text:#111827;--muted:#6B7280;
+  --radius:10px;--radius-lg:16px;
+}
+body{font-family:'DM Sans',sans-serif;background:var(--bg);color:var(--text);min-height:100vh;display:flex;flex-direction:column;}
+.header{background:var(--teal);padding:0 24px;height:62px;display:flex;align-items:center;gap:12px;box-shadow:0 2px 8px rgba(0,0,0,0.15);}
+.hicon{width:38px;height:38px;background:rgba(255,255,255,0.18);border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+.htitle{font-size:16px;font-weight:600;color:#fff;}
+.hsub{font-size:12px;color:rgba(255,255,255,0.65);}
+.body{flex:1;display:flex;justify-content:center;padding:28px 16px 52px;}
+.card{background:var(--white);border-radius:var(--radius-lg);border:1px solid var(--border);width:100%;max-width:660px;box-shadow:0 4px 20px rgba(0,0,0,0.07);}
+.card-head{padding:22px 26px 18px;border-bottom:1px solid var(--border);}
+.card-head h1{font-size:18px;font-weight:600;margin-bottom:5px;}
+.card-head p{font-size:13px;color:var(--muted);line-height:1.6;}
+.card-body{padding:24px 26px;}
+
+/* DRAFT INFO BOX */
+.info-box{display:flex;gap:10px;background:var(--amber-bg);border:1px solid var(--amber-border);border-radius:var(--radius);padding:12px 14px;margin-bottom:22px;}
+.info-box svg{flex-shrink:0;margin-top:1px;}
+.info-box-text{font-size:13px;color:var(--amber);line-height:1.65;}
+.info-box-text b{font-weight:600;}
+
+/* PROGRESS */
+.prog-wrap{margin-bottom:22px;}
+.prog-top{display:flex;justify-content:space-between;font-size:12px;color:var(--muted);margin-bottom:6px;}
+.prog-bar{height:5px;background:#E5E7EB;border-radius:99px;overflow:hidden;}
+.prog-fill{height:100%;background:var(--teal-mid);border-radius:99px;transition:width 0.35s ease;}
+
+/* FORM FIELDS */
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.fg{display:flex;flex-direction:column;gap:5px;margin-bottom:14px;}
+.fg label{font-size:12px;font-weight:500;color:var(--muted);display:flex;align-items:center;gap:5px;}
+.star{color:var(--red);font-size:13px;line-height:1;}
+.opt{font-size:10px;background:#F3F4F6;color:#9CA3AF;border:1px solid #E5E7EB;border-radius:4px;padding:1px 5px;font-weight:400;}
+.fg input,.fg select,.fg textarea{
+  padding:10px 13px;border:1px solid var(--border);border-radius:var(--radius);
+  font-size:14px;font-family:'DM Sans',sans-serif;color:var(--text);background:var(--white);
+  outline:none;transition:border 0.15s,box-shadow 0.15s;
+}
+.fg input:focus,.fg select:focus,.fg textarea:focus{border-color:var(--teal-mid);box-shadow:0 0 0 3px rgba(29,158,117,0.1);}
+.fg input.err,.fg select.err,.fg textarea.err{border-color:var(--red-border);box-shadow:0 0 0 3px rgba(224,75,74,0.08);}
+.fg textarea{height:100px;resize:vertical;}
+.ferr{font-size:11px;color:var(--red);margin-top:2px;display:none;}
+.ferr.show{display:block;}
+
+/* BUTTONS */
+.btn-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px;}
+.btn{width:100%;padding:13px;border-radius:var(--radius);font-size:14px;font-weight:600;
+  font-family:'DM Sans',sans-serif;cursor:pointer;display:flex;align-items:center;
+  justify-content:center;gap:8px;transition:all 0.15s;position:relative;}
+.btn:disabled{opacity:0.5;cursor:not-allowed;}
+.btn-draft{background:var(--amber-bg);color:var(--amber);border:1.5px solid var(--amber-border);}
+.btn-draft:hover:not(:disabled){background:#fff0c8;}
+.btn-submit{background:var(--teal);color:white;border:none;}
+.btn-submit:hover:not(:disabled){background:var(--teal-dark);}
+
+/* DRAFT SAVED TOAST */
+.draft-saved{display:none;align-items:center;gap:8px;background:var(--amber-bg);
+  border:1px solid var(--amber-border);border-radius:var(--radius);padding:11px 14px;
+  margin-bottom:16px;font-size:13px;color:var(--amber);font-weight:500;}
+.draft-saved.show{display:flex;}
+
+/* SUCCESS */
+.success{display:none;padding:48px 26px;text-align:center;}
+.success.show{display:block;}
+.suc-circle{width:72px;height:72px;background:var(--teal-light);border-radius:50%;
+  display:flex;align-items:center;justify-content:center;margin:0 auto 18px;}
+.success h2{font-size:22px;font-weight:600;margin-bottom:8px;}
+.success p{font-size:14px;color:var(--muted);line-height:1.7;margin-bottom:24px;}
+.btn-again{background:var(--teal);color:white;border:none;padding:12px 30px;
+  border-radius:var(--radius);font-size:14px;font-weight:500;cursor:pointer;font-family:'DM Sans',sans-serif;}
+
+.spin{width:15px;height:15px;border:2px solid rgba(255,255,255,0.3);border-top-color:white;border-radius:50%;animation:rot 0.65s linear infinite;display:inline-block;}
+.spin-a{border-color:rgba(122,70,0,0.2);border-top-color:var(--amber);}
+@keyframes rot{to{transform:rotate(360deg)}}
+.footer{text-align:center;padding:14px;font-size:12px;color:#9CA3AF;}
+@media(max-width:520px){.row2{grid-template-columns:1fr;}.btn-row{grid-template-columns:1fr;}.card-body{padding:18px 16px;}}
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="hicon">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round">
+      <path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
+    </svg>
+  </div>
+  <div>
+    <div class="htitle">Inquiry Form</div>
+    <div class="hsub">Submit your inquiry below</div>
+  </div>
+</div>
+
+<div class="body">
+  <div class="card">
+    <div class="card-head">
+      <h1>New Inquiry</h1>
+      <!-- <p>
+        <b style="color:var(--amber)">Save as Draft</b> — no fields required, save any time.<br>
+        <b style="color:var(--teal)">Submit Inquiry</b> — fields marked <span style="color:var(--red)">*</span> are required.
+      </p> -->
+    </div>
+
+    <div class="card-body">
+
+      <!-- DRAFT SAVED BANNER -->
+      <div class="draft-saved" id="draft-saved">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v14a2 2 0 01-2 2z"/>
+          <polyline points="17 21 17 13 7 13 7 21"/>
+        </svg>
+        Draft saved! Continue filling the form and submit when ready.
+      </div>
+
+      <!-- FORM -->
+      <div id="form-area">
+
+        <!-- PROGRESS BAR -->
+        <div class="prog-wrap">
+          <div class="prog-top">
+            <span>Form progress</span>
+            <span id="prog-pct">0%</span>
+          </div>
+          <div class="prog-bar"><div class="prog-fill" id="prog-fill" style="width:0%"></div></div>
+        </div>
+
+        <div class="row2">
+          <div class="fg">
+            <label>Full Name <span class="star">*</span></label>
+            <input type="text" id="f-name" placeholder="e.g. Ravi Patel" oninput="updateProgress()"/>
+            <div class="ferr" id="err-name">Please enter your full name</div>
+          </div>
+          <div class="fg">
+            <label>WhatsApp Number <span class="star">*</span></label>
+            <input type="tel" id="f-phone" placeholder="+91 98765 43210" oninput="updateProgress()"/>
+            <div class="ferr" id="err-phone">Please enter your WhatsApp number</div>
+          </div>
+        </div>
+
+        <div class="row2">
+          <div class="fg">
+            <label>Email Address <span class="opt">optional</span></label>
+            <input type="email" id="f-email" placeholder="ravi@example.com" oninput="updateProgress()"/>
+          </div>
+          <div class="fg">
+            <label>City <span class="opt">optional</span></label>
+            <input type="text" id="f-city" placeholder="e.g. Ahmedabad" oninput="updateProgress()"/>
+          </div>
+        </div>
+
+        <div class="row2">
+          <div class="fg">
+            <label>Inquiry Type <span class="star">*</span></label>
+            <select id="f-type" onchange="updateProgress()">
+              <option value="">-- Select type --</option>
+              <option>Product Inquiry</option>
+              <option>Service Request</option>
+              <option>Price Quote</option>
+              <option>Support</option>
+              <option>Partnership</option>
+              <option>Other</option>
+            </select>
+            <div class="ferr" id="err-type">Please select an inquiry type</div>
+          </div>
+          <div class="fg">
+            <label>Budget Range <span class="opt">optional</span></label>
+            <select id="f-budget" onchange="updateProgress()">
+              <option value="">-- Select --</option>
+              <option>Under ₹10,000</option>
+              <option>₹10,000 – ₹50,000</option>
+              <option>₹50,000 – ₹2,00,000</option>
+              <option>₹2,00,000+</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="fg">
+          <label>Message / Details <span class="star">*</span></label>
+          <textarea id="f-message" placeholder="Describe your inquiry in detail..." oninput="updateProgress()"></textarea>
+          <div class="ferr" id="err-message">Please enter your message</div>
+        </div>
+
+        <div class="fg">
+          <label>How did you hear about us? <span class="opt">optional</span></label>
+          <select id="f-source" onchange="updateProgress()">
+            <option value="">-- Select --</option>
+            <option>Google Search</option>
+            <option>WhatsApp</option>
+            <option>Instagram</option>
+            <option>Facebook</option>
+            <option>Referral</option>
+            <option>Walk-in</option>
+          </select>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn btn-draft" id="btn-draft" onclick="saveDraft()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+              <path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v14a2 2 0 01-2 2z"/>
+              <polyline points="17 21 17 13 7 13 7 21"/>
+              <polyline points="7 3 7 8 15 8"/>
+            </svg>
+            Save as Draft
+          </button>
+          <button class="btn btn-submit" id="btn-submit" onclick="submitInquiry()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+              <line x1="22" y1="2" x2="11" y2="13"/>
+              <polygon points="22 2 15 22 11 13 2 9 22 2"/>
+            </svg>
+            Submit Inquiry
+          </button>
+        </div>
+
+      </div><!-- /form-area -->
+
+      <!-- SUCCESS SCREEN -->
+      <div class="success" id="success">
+        <div class="suc-circle">
+          <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#0F6E56" stroke-width="2.5" stroke-linecap="round"><polyline points="20 6 9 17 4 12"/></svg>
+        </div>
+        <h2>Inquiry Submitted!</h2>
+        <p>Thank you! Your inquiry has been received.<br>We will contact you on WhatsApp shortly.</p>
+        <button class="btn-again" onclick="resetForm()">Submit Another Inquiry</button>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<div class="footer">Powered by Firebase · Secure &amp; Real-time</div>
+
+<script>
+/* ════════════════════════════════════════════════════
+   STEP 1 — Paste your Firebase config here
+   ════════════════════════════════════════════════════ */
+var FIREBASE_CONFIG = {
+    apiKey: "AIzaSyBQq3Xln6VYiymU1oXA1h1TIl-RgmRhBXk",
+    authDomain: "inquiry-management-syste-11390.firebaseapp.com",
+    projectId: "inquiry-management-syste-11390",
+    storageBucket: "inquiry-management-syste-11390.firebasestorage.app",
+    messagingSenderId: "523836987519",
+    appId: "1:523836987519:web:9ea244fcc9a53e676ec74a",
+    measurementId: "G-40ZNRRT9GY",
+  // apiKey:            "YOUR_API_KEY",
+  // authDomain:        "YOUR_PROJECT.firebaseapp.com",
+  // projectId:         "YOUR_PROJECT_ID",
+  // storageBucket:     "YOUR_PROJECT.appspot.com",
+  // messagingSenderId: "YOUR_SENDER_ID",
+  // appId:             "YOUR_APP_ID"
+};
+
+/* ════════════════════════════════════════════════════
+   STEP 2 — WhatsApp via CallMeBot (free)
+   ════════════════════════════════════════════════════ */
+var WA_NUMBER = "+91XXXXXXXXXX";   // your WhatsApp number with country code
+var WA_APIKEY = "YOUR_CALLMEBOT_KEY";
+
+/* ════════════════════════════════════════════════════ */
+firebase.initializeApp(FIREBASE_CONFIG);
+var db = firebase.firestore();
+var draftId = null;
+
+var FIELDS = ['f-name','f-phone','f-email','f-city','f-type','f-budget','f-message','f-source'];
+var REQUIRED = ['f-name','f-phone','f-type','f-message'];
+
+/* PROGRESS */
+function updateProgress() {
+  var filled = FIELDS.filter(function(id){
+    var el = document.getElementById(id);
+    return el && el.value.trim() !== '';
+  }).length;
+  var pct = Math.round((filled / FIELDS.length) * 100);
+  document.getElementById('prog-fill').style.width = pct + '%';
+  document.getElementById('prog-pct').textContent = pct + '%';
+}
+
+/* GET DATA */
+function getData() {
+  return {
+    name:    document.getElementById('f-name').value.trim(),
+    phone:   document.getElementById('f-phone').value.trim(),
+    email:   document.getElementById('f-email').value.trim(),
+    city:    document.getElementById('f-city').value.trim(),
+    type:    document.getElementById('f-type').value,
+    budget:  document.getElementById('f-budget').value,
+    message: document.getElementById('f-message').value.trim(),
+    source:  document.getElementById('f-source').value,
+  };
+}
+
+/* CLEAR ERRORS */
+function clearErrors() {
+  REQUIRED.forEach(function(id) {
+    var key = id.replace('f-','');
+    var el = document.getElementById(id);
+    var er = document.getElementById('err-'+key);
+    if (el) el.classList.remove('err');
+    if (er) er.classList.remove('show');
+  });
+}
+
+/* VALIDATE (only for submit) */
+function validate(d) {
+  clearErrors();
+  var ok = true;
+  if (!d.name)    { setErr('name');    ok = false; }
+  if (!d.phone)   { setErr('phone');   ok = false; }
+  if (!d.type)    { setErr('type');    ok = false; }
+  if (!d.message) { setErr('message'); ok = false; }
+  return ok;
+}
+function setErr(key) {
+  var el = document.getElementById('f-'+key);
+  var er = document.getElementById('err-'+key);
+  if (el) el.classList.add('err');
+  if (er) er.classList.add('show');
+}
+
+/* LOADING */
+function setLoading(on) {
+  document.getElementById('btn-draft').disabled = on;
+  document.getElementById('btn-submit').disabled = on;
+  if (on) {
+    document.getElementById('btn-draft').innerHTML  = '<div class="spin spin-a"></div>';
+    document.getElementById('btn-submit').innerHTML = '<div class="spin"></div>';
+  } else {
+    document.getElementById('btn-draft').innerHTML  = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v14a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg> Save as Draft';
+    document.getElementById('btn-submit').innerHTML = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg> Submit Inquiry';
+  }
+}
+
+/* ════════════════════════════════════════════════════
+   SAVE AS DRAFT — NO MANDATORY FIELDS
+   ANY partial data is saved as-is
+   ════════════════════════════════════════════════════ */
+async function saveDraft() {
+  var d = getData();
+  var hasAnything = Object.values(d).some(function(v){ return v !== ''; });
+  if (!hasAnything) {
+    var b = document.getElementById('draft-saved');
+    b.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg> Please fill at least one field to save a draft.';
+    b.style.background = 'var(--red-light)';
+    b.style.borderColor = 'var(--red-border)';
+    b.style.color = 'var(--red)';
+    b.classList.add('show');
+    setTimeout(function(){
+      b.classList.remove('show');
+      b.style.background = '';b.style.borderColor = '';b.style.color = '';
+    }, 3500);
+    return;
+  }
+
+  setLoading(true);
+  try {
+    var payload = Object.assign({}, d, {
+      status: 'Draft',
+      savedAt: firebase.firestore.FieldValue.serverTimestamp(),
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+      submittedAt: null,
+      dateStr: new Date().toLocaleString('en-IN')
+    });
+    if (draftId) {
+      await db.collection('inquiries').doc(draftId).set(payload);
+    } else {
+      var ref = await db.collection('inquiries').add(payload);
+      draftId = ref.id;
+    }
+    var b = document.getElementById('draft-saved');
+    b.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M19 21H5a2 2 0 01-2-2V5a2 2 0 012-2h11l5 5v14a2 2 0 01-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/></svg> Draft saved! Continue editing and submit when ready.';
+    b.classList.add('show');
+    setTimeout(function(){ b.classList.remove('show'); }, 4000);
+  } catch(e) {
+    alert('Could not save draft: ' + e.message);
+  }
+  setLoading(false);
+}
+
+/* ════════════════════════════════════════════════════
+   SUBMIT INQUIRY — REQUIRES NAME, PHONE, TYPE, MESSAGE
+   ════════════════════════════════════════════════════ */
+async function submitInquiry() {
+  var d = getData();
+  if (!validate(d)) {
+    /* scroll to first error */
+    var first = document.querySelector('.err');
+    if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return;
+  }
+  setLoading(true);
+  try {
+    var payload = Object.assign({}, d, {
+      status: 'Submitted',
+      savedAt: firebase.firestore.FieldValue.serverTimestamp(),
+      updatedAt: firebase.firestore.FieldValue.serverTimestamp(),
+      submittedAt: firebase.firestore.FieldValue.serverTimestamp(),
+      dateStr: new Date().toLocaleString('en-IN')
+    });
+    if (draftId) {
+      await db.collection('inquiries').doc(draftId).set(payload);
+    } else {
+      await db.collection('inquiries').add(payload);
+    }
+    sendWhatsApp(d);
+    document.getElementById('form-area').style.display = 'none';
+    document.getElementById('success').classList.add('show');
+  } catch(e) {
+    alert('Could not submit: ' + e.message);
+  }
+  setLoading(false);
+}
+
+/* WHATSAPP */
+function sendWhatsApp(d) {
+  if (!WA_NUMBER || WA_NUMBER.includes('XXX') || !WA_APIKEY || WA_APIKEY.includes('YOUR')) return;
+  var msg = '📋 New Inquiry!\n👤 ' + d.name + '\n📱 ' + d.phone +
+    '\n🏙 ' + (d.city||'N/A') + '\n📌 ' + d.type + '\n💰 ' + (d.budget||'N/A') +
+    '\n💬 ' + d.message.substring(0,120);
+  fetch('https://api.callmebot.com/whatsapp.php?phone=' + encodeURIComponent(WA_NUMBER) +
+    '&text=' + encodeURIComponent(msg) + '&apikey=' + WA_APIKEY).catch(function(){});
+}
+
+/* RESET */
+function resetForm() {
+  draftId = null;
+  clearErrors();
+  FIELDS.forEach(function(id){ document.getElementById(id).value = ''; });
+  updateProgress();
+  document.getElementById('form-area').style.display = 'block';
+  document.getElementById('success').classList.remove('show');
+}
+</script>
+</body>
+</html>
